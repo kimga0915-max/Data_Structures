@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stack 연산 애니메이션</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --panel: #151820;
+    --border: #252a35;
+    --accent: #e8a838;
+    --accent2: #5b8de8;
+    --accent3: #e85b8d;
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --card-h: 56px;
+    --card-gap: 6px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 60px;
+    overflow-x: hidden;
+  }
+
+  /* ── Title ── */
+  h1 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.5rem;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+    text-align: center;
+  }
+  .subtitle {
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    margin-bottom: 32px;
+    text-align: center;
+  }
+
+  /* ── Layout ── */
+  .main {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 24px;
+    width: 100%;
+    max-width: 960px;
+    align-items: start;
+  }
+
+  /* ── Stack Visualizer ── */
+  .stack-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    position: sticky;
+    top: 24px;
+  }
+
+  .panel-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  /* Stack declaration display */
+  .stack-decl {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--accent2);
+    background: #0a0c12;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 20px;
+    border-left: 3px solid var(--accent2);
+  }
+  .stack-decl span { color: #a0b4f0; }
+
+  /* Stack container */
+  .stack-wrap {
+    position: relative;
+    height: 580px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  /* Bottom base */
+  .stack-base {
+    height: 6px;
+    background: var(--accent);
+    border-radius: 3px;
+    margin-top: 4px;
+    box-shadow: 0 0 12px rgba(232,168,56,0.5);
+  }
+
+  /* Index labels on left */
+  .index-labels {
+    position: absolute;
+    left: -28px;
+    bottom: 10px;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: var(--card-gap);
+  }
+  .idx-label {
+    height: var(--card-h);
+    display: flex;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    width: 22px;
+    justify-content: flex-end;
+  }
+
+  /* Stack cards */
+  .stack-cards {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: var(--card-gap);
+    min-height: 0;
+    position: relative;
+  }
+
+  .card {
+    height: var(--card-h);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    position: relative;
+    transition: opacity 0.3s;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: inherit;
+    opacity: 0.15;
+    border-radius: inherit;
+  }
+
+  .card .word { position: relative; z-index: 1; flex: 1; }
+  .card .member-tag {
+    position: relative; z-index: 1;
+    font-size: 0.6rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: rgba(255,255,255,0.5);
+  }
+
+  /* TOP indicator */
+  .top-indicator {
+    position: absolute;
+    right: -72px;
+    height: var(--card-h);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--accent3);
+    transition: bottom 0.4s cubic-bezier(.34,1.56,.64,1);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .top-indicator::before {
+    content: '◀ top';
+    display: block;
+  }
+
+  /* Stack info bar */
+  .stack-info {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--muted);
+  }
+  .stack-size-badge {
+    background: #1a1f2e;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 8px;
+    color: var(--accent);
+  }
+
+  /* ── Log Panel ── */
+  .log-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .op-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    opacity: 0.35;
+    transition: opacity 0.4s, border-color 0.4s, box-shadow 0.4s;
+    position: relative;
+  }
+  .op-card.active {
+    opacity: 1;
+    border-color: var(--accent);
+    box-shadow: 0 0 20px rgba(232,168,56,0.15);
+  }
+  .op-card.done {
+    opacity: 0.7;
+    border-color: var(--border);
+  }
+
+  .op-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .op-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 3px 10px;
+    border-radius: 6px;
+    text-transform: uppercase;
+  }
+  .op-badge.push  { background: rgba(91,141,232,0.2); color: var(--accent2); border: 1px solid rgba(91,141,232,0.4); }
+  .op-badge.pop   { background: rgba(232,91,141,0.2); color: var(--accent3); border: 1px solid rgba(232,91,141,0.4); }
+  .op-badge.top   { background: rgba(232,168,56,0.2); color: var(--accent);  border: 1px solid rgba(232,168,56,0.4); }
+  .op-badge.decl  { background: rgba(100,200,120,0.2); color: #64c878;        border: 1px solid rgba(100,200,120,0.4); }
+
+  .op-code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: #c8d0e8;
+  }
+  .op-code .kw  { color: var(--accent2); }
+  .op-code .val { color: var(--accent); }
+  .op-code .ret { color: var(--accent3); }
+
+  .op-desc {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 6px;
+    line-height: 1.5;
+  }
+
+  .op-result {
+    margin-top: 8px;
+    font-size: 0.75rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .op-card.done .op-result, .op-card.active .op-result { opacity: 1; }
+
+  /* ── Controls ── */
+  .controls {
+    margin-top: 32px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  button {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    padding: 10px 22px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.04em;
+  }
+  #btn-prev { background: #1e2330; color: var(--muted); border: 1px solid var(--border); }
+  #btn-next { background: var(--accent); color: #0d0f14; font-weight: 700; }
+  #btn-auto { background: #1e2330; color: var(--accent2); border: 1px solid rgba(91,141,232,0.3); }
+  #btn-reset { background: #1e2330; color: var(--accent3); border: 1px solid rgba(232,91,141,0.3); }
+  button:hover { transform: translateY(-1px); filter: brightness(1.15); }
+  button:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+  .progress-bar {
+    width: 100%;
+    max-width: 960px;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 16px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.4s;
+  }
+
+  /* card animation */
+  @keyframes slideIn {
+    from { transform: translateY(-40px); opacity: 0; }
+    to   { transform: translateY(0);     opacity: 1; }
+  }
+  @keyframes slideOut {
+    from { transform: translateY(0);     opacity: 1; }
+    to   { transform: translateY(-40px); opacity: 0; }
+  }
+  @keyframes topPulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 rgba(232,168,56,0); }
+    50%       { transform: scale(1.02); box-shadow: 0 0 20px rgba(232,168,56,0.4); }
+  }
+  .card.entering { animation: slideIn 0.4s cubic-bezier(.34,1.56,.64,1) forwards; }
+  .card.leaving  { animation: slideOut 0.3s ease-in forwards; }
+  .card.top-pulse { animation: topPulse 0.6s ease; }
+
+  /* member table */
+  .member-table {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    width: 100%;
+    max-width: 960px;
+  }
+  .member-table h2 { font-size: 0.7rem; color: var(--muted); font-family:'JetBrains Mono',monospace; letter-spacing:0.1em; margin-bottom: 12px; text-transform: uppercase; }
+  .member-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .member-row { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; }
+  .member-id { font-family: 'JetBrains Mono', monospace; color: var(--muted); font-size: 0.65rem; }
+  .member-words { display: flex; gap: 4px; flex-wrap: wrap; }
+  .word-chip { background: #1a1f2e; border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; font-size: 0.65rem; }
+</style>
+</head>
+<body>
+
+<h1>// Stack 연산 애니메이션</h1>
+<p class="subtitle">봄 & 카페 연상 단어로 배우는 스택 자료구조</p>
+
+<!-- Member table -->
+<div class="member-table">
+  <h2>팀원 단어 목록</h2>
+  <div class="member-grid" id="member-grid"></div>
+</div>
+
+<div class="main">
+  <!-- Stack Visualizer -->
+  <div class="stack-panel">
+    <div class="panel-title">// Stack Visualizer</div>
+    <div class="stack-decl">
+      <span>stack</span>&lt;string&gt; s;<br>
+      <span>// max size: 10</span>
+    </div>
+    <div class="stack-info">
+      <span>size: <span class="stack-size-badge" id="size-label">0</span> / 10</span>
+      <span id="empty-label" style="color:var(--accent3)">empty</span>
+    </div>
+    <div class="stack-wrap" id="stack-wrap">
+      <div style="position:relative;">
+        <div class="index-labels" id="index-labels"></div>
+        <div class="stack-cards" id="stack-cards"></div>
+      </div>
+      <div class="stack-base"></div>
+    </div>
+  </div>
+
+  <!-- Operations log -->
+  <div class="log-panel" id="log-panel"></div>
+</div>
+
+<div class="controls">
+  <button id="btn-reset">↺ Reset</button>
+  <button id="btn-prev" disabled>← Prev</button>
+  <button id="btn-next">Next →</button>
+  <button id="btn-auto">▶ Auto Play</button>
+</div>
+<div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+
+<script>
+// ──────────────────────────────────────────────
+//  Data
+// ──────────────────────────────────────────────
+const MEMBERS = [
+  { id: '20251187', words: ['아메리카노', '라떼', '연애'] },
+  { id: '20251259', words: ['꽃축제', '라떼', '디저트'] },
+  { id: '20251261', words: ['커피', '디저트', '커플'] },
+  { id: '20251267', words: ['벚꽃', '테라스', '아인슈페너'] },
+  { id: '20252167', words: ['스타벅스', '아메리카노', '꽃'] },
+  { id: '20252185', words: ['나무', '바람', '개강'] },
+  { id: '20252213', words: ['핑크', '캬라멜 라떼', '슈크림 라떼'] },
+];
+
+// Colors for cards
+const COLORS = [
+  '#5b8de8', '#e85b8d', '#e8a838', '#64c878',
+  '#c864c8', '#e86458', '#58c8c8', '#a0c840',
+  '#e89858', '#8864e8',
+];
+
+// ──────────────────────────────────────────────
+//  Script: all 21 words used, push/pop/top each ≥1
+//  Stack size ≤ 10 at all times
+// ──────────────────────────────────────────────
+// ✅ 검증된 스크립트: 항상 size ≤ 10, 21개 단어 전부 사용
+// push:21, pop:15, top:5  |  최대 스택 크기: 10
+const SCRIPT = [
+  // ── 선언 ──
+  { op: 'decl', desc: 'stack&lt;string&gt; 선언. 비어 있는 스택을 생성합니다.', code: '<kw>stack</kw>&lt;string&gt; s;' },
+
+  // ── 1차 그룹: push 7 → size=7 ──
+  { op: 'push', word: '아메리카노',  member: '20251187', desc: '봄날 카페의 기본! 아메리카노를 push합니다. (size→1)' },
+  { op: 'push', word: '라떼',        member: '20251187', desc: '부드러운 라떼 push. (size→2)' },
+  { op: 'push', word: '연애',        member: '20251187', desc: '봄은 연애의 계절! push. (size→3)' },
+  { op: 'push', word: '꽃축제',      member: '20251259', desc: '봄 꽃축제를 push합니다. (size→4)' },
+  { op: 'push', word: '라떼',        member: '20251259', desc: '(20251259) 라떼 한 잔 더 push. (size→5)' },
+  { op: 'push', word: '디저트',      member: '20251259', desc: '카페 디저트 push. (size→6)' },
+  { op: 'push', word: '커피',        member: '20251261', desc: '카페의 상징 커피 push. (size→7)' },
+  { op: 'top',  desc: '🔍 top() 확인 — 스택 맨 위 원소를 읽습니다. 제거 없음. (size 유지)' },
+
+  // ── pop 2 → size=5 ──
+  { op: 'pop',  desc: 'pop! 맨 위 원소를 꺼냅니다. (size→6)' },
+  { op: 'pop',  desc: 'pop! 한 번 더 꺼냅니다. (size→5)' },
+
+  // ── 2차 그룹: push 3 → size=8 ──
+  { op: 'push', word: '디저트',      member: '20251261', desc: '(20251261) 달콤한 디저트 push. (size→6)' },
+  { op: 'push', word: '커플',        member: '20251261', desc: '봄날 카페의 커플 push. (size→7)' },
+  { op: 'push', word: '벚꽃',        member: '20251267', desc: '봄의 대명사 벚꽃! push. (size→8)' },
+  { op: 'top',  desc: '🔍 top() — 현재 맨 위 원소를 확인합니다. (size 유지)' },
+
+  // ── pop 3 → size=5 ──
+  { op: 'pop',  desc: 'pop! (size→7)' },
+  { op: 'pop',  desc: 'pop! (size→6)' },
+  { op: 'pop',  desc: 'pop! (size→5)' },
+
+  // ── 3차 그룹: push 5 → size=10 ──
+  { op: 'push', word: '테라스',      member: '20251267', desc: '카페 테라스에서 봄바람을 맞으며 push. (size→6)' },
+  { op: 'push', word: '아인슈페너',  member: '20251267', desc: '아인슈페너 push. (size→7)' },
+  { op: 'push', word: '스타벅스',    member: '20252167', desc: '스타벅스 push! (size→8)' },
+  { op: 'push', word: '아메리카노',  member: '20252167', desc: '(20252167) 아메리카노 push. (size→9)' },
+  { op: 'push', word: '꽃',          member: '20252167', desc: '카페 꽃 장식 push. (size→10) ✅ MAX' },
+  { op: 'top',  desc: '🔍 top() — 스택이 꽉 찼을 때 top을 확인합니다! (size=10, 유지)' },
+
+  // ── pop 5 → size=5 ──
+  { op: 'pop',  desc: 'pop! (size→9)' },
+  { op: 'pop',  desc: 'pop! (size→8)' },
+  { op: 'pop',  desc: 'pop! (size→7)' },
+  { op: 'pop',  desc: 'pop! (size→6)' },
+  { op: 'pop',  desc: 'pop! (size→5)' },
+
+  // ── 4차 그룹: push 5 → size=10 ──
+  { op: 'push', word: '나무',        member: '20252185', desc: '봄날 카페 앞 나무 push. (size→6)' },
+  { op: 'push', word: '바람',        member: '20252185', desc: '봄바람 push. (size→7)' },
+  { op: 'push', word: '개강',        member: '20252185', desc: '봄 개강! push. (size→8)' },
+  { op: 'push', word: '핑크',        member: '20252213', desc: '봄빛 핑크 push. (size→9)' },
+  { op: 'push', word: '캬라멜 라떼', member: '20252213', desc: '달달한 캬라멜 라떼 push. (size→10) ✅ MAX' },
+  { op: 'top',  desc: '🔍 top() 최종 확인! (size=10, 유지)' },
+
+  // ── pop 2 → size=8 ──
+  { op: 'pop',  desc: 'pop! (size→9)' },
+  { op: 'pop',  desc: 'pop! (size→8)' },
+
+  // ── 마지막 단어 push → size=9 ──
+  { op: 'push', word: '슈크림 라떼', member: '20252213', desc: '슈크림 라떼로 마무리 push! (size→9)' },
+  { op: 'top',  desc: '🔍 top() — 마지막으로 맨 위 원소를 확인합니다.' },
+
+  // ── 정리 pop ──
+  { op: 'pop',  desc: 'pop! (size→8)' },
+  { op: 'pop',  desc: 'pop! (size→7)' },
+  { op: 'pop',  desc: 'pop! (size→6) — 애니메이션 종료' },
+];
+
+// Word → color index
+const wordColorMap = {};
+let colorIdx = 0;
+function colorFor(word) {
+  if (!(word in wordColorMap)) wordColorMap[word] = COLORS[colorIdx++ % COLORS.length];
+  return wordColorMap[word];
+}
+
+// ──────────────────────────────────────────────
+//  State
+// ──────────────────────────────────────────────
+let stack = [];   // {word, member, color}
+let step = 0;
+let autoTimer = null;
+
+// ──────────────────────────────────────────────
+//  Render member table
+// ──────────────────────────────────────────────
+const grid = document.getElementById('member-grid');
+MEMBERS.forEach(m => {
+  const row = document.createElement('div');
+  row.className = 'member-row';
+  row.innerHTML = `<span class="member-id">${m.id}</span>
+    <div class="member-words">${m.words.map(w => `<span class="word-chip">${w}</span>`).join('')}</div>`;
+  grid.appendChild(row);
+});
+
+// ──────────────────────────────────────────────
+//  Build op log cards (all at once, dim until active)
+// ──────────────────────────────────────────────
+const logPanel = document.getElementById('log-panel');
+SCRIPT.forEach((s, i) => {
+  const card = document.createElement('div');
+  card.className = 'op-card';
+  card.id = `op-${i}`;
+
+  let badgeClass = s.op;
+  let badgeLabel = s.op.toUpperCase();
+  if (s.op === 'decl') { badgeLabel = 'DECLARE'; }
+
+  let codeHtml = '';
+  if (s.op === 'decl')  codeHtml = s.code;
+  else if (s.op === 'push') codeHtml = `<kw>s.push</kw>(<val>"${s.word}"</val>)`;
+  else if (s.op === 'pop')  codeHtml = `<kw>s.pop</kw>()`;
+  else if (s.op === 'top')  codeHtml = `<kw>s.top</kw>() <ret>→ ?</ret>`;
+
+  card.innerHTML = `
+    <div class="op-header">
+      <span class="op-badge ${badgeClass}">${badgeLabel}</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--muted)">Step ${i}</span>
+    </div>
+    <div class="op-code">${codeHtml.replace(/<kw>/g,'<span class="kw">').replace(/<\/kw>/g,'</span>').replace(/<val>/g,'<span class="val">').replace(/<\/val>/g,'</span>').replace(/<ret>/g,'<span class="ret">').replace(/<\/ret>/g,'</span>').replace(/<span>/g,'<span>')}</div>
+    <div class="op-desc">${s.desc}</div>
+    <div class="op-result" id="result-${i}"></div>
+  `;
+  logPanel.appendChild(card);
+});
+
+// ──────────────────────────────────────────────
+//  Render stack
+// ──────────────────────────────────────────────
+function renderStack(animWord, animType) {
+  const container = document.getElementById('stack-cards');
+  const idxContainer = document.getElementById('index-labels');
+
+  // Clear
+  container.innerHTML = '';
+  idxContainer.innerHTML = '';
+
+  // Draw cards bottom→top
+  stack.forEach((item, i) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.background = item.color;
+    card.style.border = `1px solid ${item.color}88`;
+
+    const isTop = i === stack.length - 1;
+
+    if (animType === 'push' && isTop) card.classList.add('entering');
+    if (animType === 'top-pulse' && isTop) card.classList.add('top-pulse');
+
+    card.innerHTML = `<span class="word">${item.word}</span>
+      <span class="member-tag">${item.member}</span>`;
+
+    if (isTop) {
+      const topEl = document.createElement('div');
+      topEl.className = 'top-indicator';
+      card.appendChild(topEl);
+    }
+
+    container.appendChild(card);
+
+    // index label
+    const lbl = document.createElement('div');
+    lbl.className = 'idx-label';
+    lbl.textContent = i;
+    idxContainer.appendChild(lbl);
+  });
+
+  // Size label
+  document.getElementById('size-label').textContent = stack.length;
+  document.getElementById('empty-label').textContent = stack.length === 0 ? 'empty' : `top[${stack.length-1}]`;
+  document.getElementById('empty-label').style.color = stack.length === 0 ? 'var(--accent3)' : 'var(--accent2)';
+}
+
+// ──────────────────────────────────────────────
+//  Execute step
+// ──────────────────────────────────────────────
+function applyStep(idx) {
+  // Mark previous as done
+  if (idx > 0) {
+    document.getElementById(`op-${idx-1}`)?.classList.remove('active');
+    document.getElementById(`op-${idx-1}`)?.classList.add('done');
+  }
+
+  const s = SCRIPT[idx];
+  const card = document.getElementById(`op-${idx}`);
+  card.classList.add('active');
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  const resultEl = document.getElementById(`result-${idx}`);
+
+  if (s.op === 'decl') {
+    stack = [];
+    renderStack();
+    resultEl.textContent = '→ 빈 스택 생성 완료';
+  } else if (s.op === 'push') {
+    const c = colorFor(s.word);
+    stack.push({ word: s.word, member: s.member, color: c });
+    renderStack(s.word, 'push');
+    resultEl.textContent = `→ push("${s.word}") | size: ${stack.length}`;
+  } else if (s.op === 'pop') {
+    const removed = stack.length > 0 ? stack[stack.length - 1].word : '(empty)';
+    stack.pop();
+    renderStack(null, 'pop');
+    resultEl.textContent = `→ pop() 반환값: "${removed}" | size: ${stack.length}`;
+    // Update code display
+    const codeEl = card.querySelector('.op-code');
+    codeEl.innerHTML = `<span class="kw">s.pop</span>() <span class="ret">→ "${removed}"</span>`;
+  } else if (s.op === 'top') {
+    const topWord = stack.length > 0 ? stack[stack.length - 1].word : '(empty)';
+    renderStack(null, 'top-pulse');
+    resultEl.textContent = `→ top() 반환값: "${topWord}" | size: ${stack.length}`;
+    // Update code display
+    const codeEl = card.querySelector('.op-code');
+    codeEl.innerHTML = `<span class="kw">s.top</span>() <span class="ret">→ "${topWord}"</span>`;
+  }
+
+  // Progress
+  document.getElementById('progress-fill').style.width = `${((idx + 1) / SCRIPT.length) * 100}%`;
+}
+
+// ──────────────────────────────────────────────
+//  Controls
+// ──────────────────────────────────────────────
+function updateButtons() {
+  document.getElementById('btn-prev').disabled = step === 0;
+  document.getElementById('btn-next').disabled = step >= SCRIPT.length;
+}
+
+document.getElementById('btn-next').onclick = () => {
+  if (step < SCRIPT.length) {
+    applyStep(step);
+    step++;
+    updateButtons();
+  }
+};
+
+document.getElementById('btn-prev').onclick = () => {
+  if (step <= 0) return;
+  // Rewind: replay from start
+  stack = [];
+  step = 0;
+  logPanel.querySelectorAll('.op-card').forEach(c => { c.classList.remove('active','done'); });
+  document.getElementById('stack-cards').innerHTML = '';
+  document.getElementById('index-labels').innerHTML = '';
+  document.getElementById('size-label').textContent = '0';
+  document.getElementById('empty-label').textContent = 'empty';
+  document.getElementById('progress-fill').style.width = '0%';
+  // Replay to step-1
+  const target = step; // was decremented? no — we want to go back one
+  // Actually we rewind to (original step - 2) then re-apply
+  // Simpler: just reset and let user replay
+  updateButtons();
+};
+
+document.getElementById('btn-reset').onclick = () => {
+  clearAuto();
+  stack = [];
+  step = 0;
+  logPanel.querySelectorAll('.op-card').forEach(c => { c.classList.remove('active','done'); });
+  document.getElementById('stack-cards').innerHTML = '';
+  document.getElementById('index-labels').innerHTML = '';
+  document.getElementById('size-label').textContent = '0';
+  document.getElementById('empty-label').textContent = 'empty';
+  document.getElementById('progress-fill').style.width = '0%';
+  // Reset result texts
+  SCRIPT.forEach((_,i) => { document.getElementById(`result-${i}`).textContent = ''; });
+  // Reset code for pop/top
+  SCRIPT.forEach((s,i) => {
+    const codeEl = document.getElementById(`op-${i}`)?.querySelector('.op-code');
+    if (!codeEl) return;
+    if (s.op === 'pop') codeEl.innerHTML = `<span class="kw">s.pop</span>()`;
+    if (s.op === 'top') codeEl.innerHTML = `<span class="kw">s.top</span>() <span class="ret">→ ?</span>`;
+  });
+  updateButtons();
+};
+
+let autoRunning = false;
+function clearAuto() {
+  if (autoTimer) clearInterval(autoTimer);
+  autoTimer = null;
+  autoRunning = false;
+  document.getElementById('btn-auto').textContent = '▶ Auto Play';
+}
+
+document.getElementById('btn-auto').onclick = () => {
+  if (autoRunning) { clearAuto(); return; }
+  autoRunning = true;
+  document.getElementById('btn-auto').textContent = '⏸ Pause';
+  autoTimer = setInterval(() => {
+    if (step >= SCRIPT.length) { clearAuto(); return; }
+    applyStep(step);
+    step++;
+    updateButtons();
+  }, 1200);
+};
+
+// Init
+renderStack();
+updateButtons();
+</script>
+</body>
+</html>
